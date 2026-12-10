@@ -1,0 +1,24 @@
+version: 59
+jobs:
+- name: Push to GitHub
+  executeInSandbox: false
+  steps:
+  - type: PushRepository
+    name: Push to GitHub
+    remoteUrl: https://github.com/Ozy-Viking/sigvyr.git
+    userName: Ozy-Viking
+    passwordSecret: GITHUB_TOKEN
+    force: false
+    condition: SUCCESSFUL
+    optional: false
+  triggers:
+  - type: BranchUpdateTrigger
+    branches: '**'
+    userMatch: anyone
+  - type: TagCreateTrigger
+  retryCondition: never
+  maxAttempts: 3
+  retryDelay: 30
+  includeUpstreamWhenRebuild: false
+  includeDownstreamWhenRebuild: false
+  timeout: 600
