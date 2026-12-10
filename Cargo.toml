@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/sigvyr-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Zack Hankin"]
+description = "Universal cryptographic signing and verification."
+
+[workspace.dependencies]
+sigvyr-core = { path = "crates/sigvyr-core" }
+sigvyr-crypto = { path = "crates/sigvyr-crypto" }
+sigvyr-ssh = { path = "crates/sigvyr-ssh" }
+sigvyr-piv = { path = "crates/sigvyr-piv" }
+sigvyr-pkcs11 = { path = "crates/sigvyr-pkcs11" }
+sigvyr-openbao = { path = "crates/sigvyr-openbao" }
+sigvyr-cms = { path = "crates/sigvyr-cms" }
+sigvyr-pades = { path = "crates/sigvyr-pades" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
