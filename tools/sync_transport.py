@@ -35,7 +35,7 @@ class API:
             url += "?" + urllib.parse.urlencode(query)
         headers = {
             "Authorization": "Bearer " + self.token,
-            "Accept": "text/plain" if response_text else "application/json",
+            "Accept": "*/*" if response_text else "application/json",
             "Content-Type": "application/json",
             "User-Agent": "sigvyr-sync",
         }
@@ -49,7 +49,7 @@ class API:
             with self.opener.open(req, timeout=45) as response:
                 body = response.read()
                 if response_text:
-                    return body.decode().strip()
+                    return body.decode().strip().strip('"')
                 return json.loads(body) if body else None
         except urllib.error.HTTPError as error:
             # Response bodies can contain submitted private text or credentials.
