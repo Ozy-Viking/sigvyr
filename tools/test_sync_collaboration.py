@@ -15,7 +15,7 @@ from sync_collaboration import (
     other,
     strip_footer,
 )
-from sync_transport import SyncError
+from sync_transport import ClientError, SyncError
 
 
 class MemoryState:
@@ -287,6 +287,20 @@ class SyncTests(unittest.TestCase):
         self.state.data["pairs"].append(pair)
         self.assertFalse(self.run_sync())
         self.assertEqual(self.p.rows["issues"]["od"], {})
+
+    def test_client_error_resets_attempted_flag(self):
+        self.p.seed("gh")
+        orig_create = self.p.create
+
+        def reject(pair, source, branch=None):
+            raise ClientError("POST issues: HTTP 406 (rejected)")
+
+        self.p.create = reject
+        self.assertFalse(self.run_sync())
+        self.assertFalse(self.state.data["pairs"][0]["attempted"])
+        self.p.create = orig_create
+        self.assertTrue(self.run_sync())
+        self.assertEqual(len(self.p.rows["issues"]["od"]), 1)
 
     def test_comment_copy_does_not_loop_and_edits_propagate(self):
         self.p.seed("od")

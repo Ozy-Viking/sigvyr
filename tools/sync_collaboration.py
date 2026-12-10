@@ -12,7 +12,7 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sync_transport import API, Git, State, SyncError
+from sync_transport import API, ClientError, Git, State, SyncError
 
 ONEDEV = "https://onedev.hankin.io"
 PROJECT = "rust/sigvyr"
@@ -732,7 +732,13 @@ class Bridge:
                 branch = self.git.copy_pr_head(origin, source["number"])
             pair["attempted"] = True
             self.state.save()  # Persist intent before a potentially ambiguous POST.
-            pair[destination] = self.p.create(pair, source, branch)
+            try:
+                pair[destination] = self.p.create(pair, source, branch)
+            except ClientError:
+                # Server definitely rejected the request (4xx); safe to retry after fix.
+                pair["attempted"] = False
+                self.state.save()
+                raise
         # If creation succeeded but state persistence failed, recover from attribution.
         destination_row = self.p.get(kind, destination, pair[destination])
         destination_values = self.p.values(pair, destination, destination_row)

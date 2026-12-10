@@ -16,6 +16,11 @@ class SyncError(RuntimeError):
     pass
 
 
+class ClientError(SyncError):
+    """Definite HTTP 4xx rejection where the server did not commit the write."""
+    pass
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -52,7 +57,16 @@ class API:
                     return body.decode().strip().strip('"')
                 return json.loads(body) if body else None
         except urllib.error.HTTPError as error:
-            # Response bodies can contain submitted private text or credentials.
+            detail = ""
+            if 400 <= error.code < 500:
+                try:
+                    raw = error.read().decode("utf-8", errors="replace").strip()
+                    if raw:
+                        detail = f" ({raw[:200]})"
+                except Exception:
+                    pass
+                raise ClientError(f"{method} {path}: HTTP {error.code}{detail}") from None
+            # 5xx bodies can be noisy and outcomes may be ambiguous.
             raise SyncError(f"{method} {path}: HTTP {error.code}") from None
         except (urllib.error.URLError, TimeoutError):
             # Never automatically retry a POST whose outcome is unknown.
