@@ -176,7 +176,7 @@ def onedev_fields_to_labels(fields):
         complexity = complexity[0] if complexity else None
     if complexity in COMPLEXITY_TO_GH:
         labels.append(COMPLEXITY_TO_GH[complexity])
-    breaking = fields.get("Breaking-Change")
+    breaking = fields.get("Breaking Change")
     if isinstance(breaking, list):
         breaking = breaking[0] if breaking else None
     if str(breaking).lower() == "true":
@@ -202,7 +202,7 @@ def labels_to_onedev_fields(labels):
         "Priority": priorities[0] if priorities else DEFAULT_PRIORITY,
         "Severity": severities[0] if severities else DEFAULT_SEVERITY,
         "Complexity": complexities[0] if complexities else DEFAULT_COMPLEXITY,
-        "Breaking-Change": "true" if BREAKING_CHANGE_LABEL in norm else "false",
+        "Breaking Change": "true" if BREAKING_CHANGE_LABEL in norm else "false",
     }
 
 

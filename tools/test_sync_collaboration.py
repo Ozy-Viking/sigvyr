@@ -84,7 +84,7 @@ class MemoryPlatforms(Platforms):
                 "Priority": "Normal",
                 "Severity": "Minor",
                 "Complexity": "Medium",
-                "Breaking-Change": "false",
+                "Breaking Change": "false",
                 "Assignees": [],
             },
             "_iterations": [],
@@ -359,7 +359,7 @@ class SyncTests(unittest.TestCase):
                 "Priority": "Critical",
                 "Severity": "Major",
                 "Complexity": "Small",
-                "Breaking-Change": "true",
+                "Breaking Change": "true",
                 "Assignees": [],
             },
         )
@@ -390,7 +390,7 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(od_fields["Priority"], "Major")
         self.assertEqual(od_fields["Severity"], "Minor")
         self.assertEqual(od_fields["Complexity"], "Medium")
-        self.assertEqual(od_fields["Breaking-Change"], "false")
+        self.assertEqual(od_fields["Breaking Change"], "false")
         # Next run is a no-op and preserves "good first issue".
         writes = list(self.p.writes)
         self.assertTrue(self.run_sync())
@@ -444,7 +444,7 @@ class SyncTests(unittest.TestCase):
                 "Priority": "Normal",
                 "Severity": "Minor",
                 "Complexity": "Medium",
-                "Breaking-Change": "false",
+                "Breaking Change": "false",
                 "Assignees": ["ozy-viking", "other-od-user"],
             },
         )
