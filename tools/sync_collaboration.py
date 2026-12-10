@@ -17,7 +17,7 @@ from sync_transport import API, ClientError, Git, State, SyncError
 ONEDEV = "https://onedev.hankin.io"
 PROJECT = "rust/sigvyr"
 PROJECT_ID = 33
-ONEDEV_ACTOR = {"id": 1, "name": "ozy-viking"}
+ONEDEV_ACTOR = {"id": 14, "name": "github"}
 GITHUB = "Ozy-Viking/sigvyr"
 SIDES = ("od", "gh")
 
@@ -368,6 +368,9 @@ class Platforms:
             raise SyncError("OneDev author ID missing")
         if user_id == self.users["od"]["id"]:
             return self.users["od"]["name"]
+        for login, uid in ONEDEV_USER_IDS.items():
+            if uid == user_id:
+                return login
         return f"OneDev user ID {user_id}"
 
     def is_bot(self, side, row):

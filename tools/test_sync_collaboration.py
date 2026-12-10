@@ -498,14 +498,16 @@ class SyncTests(unittest.TestCase):
         class ScopedAPI:
             def call(self, method, path, **kwargs):
                 if path == "tod/get-login-name":
-                    return "ozy-viking"
+                    return "github"
                 if path == "user":
                     return {"id": 100, "login": "bot"}
                 raise AssertionError(f"Unexpected private account lookup: {path}")
 
         platforms = Platforms(ScopedAPI(), ScopedAPI())
+        self.assertEqual(platforms.author("od", {"userId": 1}), "ozy-viking")
         self.assertEqual(platforms.author("od", {"userId": 2}), "OneDev user ID 2")
-        self.assertTrue(platforms.is_bot("od", {"submitterId": 1}))
+        self.assertTrue(platforms.is_bot("od", {"submitterId": 14}))
+        self.assertFalse(platforms.is_bot("od", {"submitterId": 1}))
 
 
 if __name__ == "__main__":
