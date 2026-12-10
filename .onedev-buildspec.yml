@@ -13,9 +13,74 @@ jobs:
     optional: false
   triggers:
   - type: BranchUpdateTrigger
-    branches: '**'
+    branches: '** -sync/** -sigvyr-sync-state'
     userMatch: anyone
   - type: TagCreateTrigger
+  sequentialGroup: sigvyr-github-sync
+  retryCondition: never
+  maxAttempts: 3
+  retryDelay: 30
+  includeUpstreamWhenRebuild: false
+  includeDownstreamWhenRebuild: false
+  timeout: 600
+- name: Pull from GitHub
+  executeInSandbox: false
+  steps:
+  - type: PullRepository
+    name: Pull from GitHub
+    remoteUrl: https://github.com/Ozy-Viking/sigvyr.git
+    withCredential: true
+    userName: Ozy-Viking
+    passwordSecret: GITHUB_TOKEN
+    refs: refs/heads/* refs/tags/*
+    withLfs: false
+    force: false
+    condition: SUCCESSFUL
+    optional: false
+  sequentialGroup: sigvyr-github-sync
+  retryCondition: never
+  maxAttempts: 3
+  retryDelay: 30
+  includeUpstreamWhenRebuild: false
+  includeDownstreamWhenRebuild: false
+  timeout: 600
+- name: Sync collaboration
+  executeInSandbox: false
+  steps:
+  - type: CheckoutStep
+    name: Check out trusted sync code
+    cloneCredential:
+      type: DefaultCredential
+    withLfs: false
+    withSubmodules: false
+    condition: SUCCESSFUL
+    optional: false
+  - type: CommandStep
+    name: Test and sync issues, labels, milestones, assignees, and PRs
+    runInContainer: true
+    image: python:3.13-bookworm
+    interpreter:
+      type: PosixInterpreter
+      shell: sh
+      commands: |
+        set -eu
+
+        python -m unittest discover -s tools -p 'test_sync*.py'
+        python tools/sync_collaboration.py --apply
+    runAs: 0:0
+    envVars:
+    - name: ONEDEV_TOKEN
+      value: '@secret:ONEDEV_TOKEN@'
+    - name: GITHUB_TOKEN
+      value: '@secret:GITHUB_TOKEN@'
+    useTTY: true
+    condition: SUCCESSFUL
+    optional: false
+  triggers:
+  - type: ScheduleTrigger
+    cronExpression: 0 */5 * * * ?
+    branches: main
+  sequentialGroup: sigvyr-github-sync
   retryCondition: never
   maxAttempts: 3
   retryDelay: 30
