@@ -12,6 +12,14 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
+clap.workspace = true
+clap-color-flag.workspace = true
+clap-verbosity-flag.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+rstest.workspace = true
 
 [lints]
 workspace = true

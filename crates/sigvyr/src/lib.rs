@@ -4,3 +4,5 @@
 //!
 //! **Early development:** this release reserves the crate name and has no
 //! public API yet.
+
+pub mod cli;

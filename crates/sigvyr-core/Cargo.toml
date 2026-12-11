@@ -12,6 +12,7 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
+bitflags.workspace = true
 miette = { version = "7.6.0", features = ["fancy"] }
 thiserror = "2.0.21"
 

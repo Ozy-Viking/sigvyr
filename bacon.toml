@@ -27,9 +27,9 @@ need_stdout = true
 analyzer = "nextest"
 
 [jobs.doc]
-command = ["cargo", "doc", "--workspace", "--locked", "--all-features", "--no-deps", "--document-private-items"]
+command = ["cargo", "doc", "--workspace", "--locked", "--all-features", "--document-private-items"]
 
 [jobs.doc-open]
-command = ["cargo", "doc", "--workspace", "--locked", "--all-features", "--no-deps", "--document-private-items", "--open"]
+command = ["cargo", "doc", "--workspace", "--locked", "--all-features", "--document-private-items", "--open"]
 allow_warnings = true
 on_success = "job:doc"
