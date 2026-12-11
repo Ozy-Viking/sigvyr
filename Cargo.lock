@@ -5,23 +5,14 @@ version = 4
 [[package]]
 name = "sigvyr"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-cli"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-cms"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-core"
@@ -30,16 +21,10 @@ version = "0.0.1"
 [[package]]
 name = "sigvyr-crypto"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-gui"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-mcp"
@@ -48,34 +33,19 @@ version = "0.0.1"
 [[package]]
 name = "sigvyr-openbao"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-pades"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-piv"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-pkcs11"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]
 
 [[package]]
 name = "sigvyr-ssh"
 version = "0.0.1"
-dependencies = [
- "sigvyr-core",
-]

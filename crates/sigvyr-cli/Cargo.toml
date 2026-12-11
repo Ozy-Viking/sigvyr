@@ -16,7 +16,6 @@ name = "sigvyr"
 path = "src/main.rs"
 
 [dependencies]
-sigvyr-core.workspace = true
 
 [lints]
 workspace = true

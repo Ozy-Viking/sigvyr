@@ -12,7 +12,6 @@ keywords.workspace = true
 categories = ["cryptography", "gui"]
 
 [dependencies]
-sigvyr-core.workspace = true
 
 [lints]
 workspace = true
