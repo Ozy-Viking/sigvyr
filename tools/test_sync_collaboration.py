@@ -3,6 +3,7 @@ import json
 import unittest
 
 from sync_collaboration import (
+    CLOSED_STATE_TO_GH_REASON,
     STATE_TO_GH_STATUS,
     MANAGED_ISSUE_LABELS,
     ONEDEV_USER_IDS,
@@ -149,10 +150,16 @@ class MemoryPlatforms(Platforms):
         elif field == "state":
             if kind == "issues":
                 if side == "gh":
-                    row["state"] = "closed" if value == "Closed" else "open"
+                    closed = value in CLOSED_STATE_TO_GH_REASON
+                    row["state"] = "closed" if closed else "open"
+                    row["state_reason"] = CLOSED_STATE_TO_GH_REASON.get(value)
                     row["status"] = {
-                        "name": "Done"
-                        if value == "Closed"
+                        "name": {
+                            "Closed": "Done",
+                            "Not Planned": "Not planned",
+                            "Duplicate Issue": "Duplicate",
+                        }[value]
+                        if closed
                         else STATE_TO_GH_STATUS[value]
                     }
                 else:
@@ -394,6 +401,32 @@ class SyncTests(unittest.TestCase):
         self.p.rows["issues"]["od"][1]["state"] = "Closed"
         self.assertTrue(self.run_sync())
         self.assertEqual(self.p.rows["issues"]["gh"][1]["state"], "closed")
+
+    def test_closed_variants_sync_both_ways(self):
+        self.p.seed("od", state="Open")
+        self.assertTrue(self.run_sync())
+        gh = self.p.rows["issues"]["gh"][1]
+        od = self.p.rows["issues"]["od"][1]
+        od["state"] = "Not Planned"
+        self.assertTrue(self.run_sync())
+        self.assertEqual((gh["state"], gh["state_reason"]), ("closed", "not_planned"))
+        od["state"] = "Duplicate Issue"
+        self.assertTrue(self.run_sync())
+        self.assertEqual(gh["state_reason"], "duplicate")
+        # GitHub close as Done (status) -> OneDev Closed.
+        gh["status"] = {"name": "Done"}
+        gh["state_reason"] = "completed"
+        self.assertTrue(self.run_sync())
+        self.assertEqual(od["state"], "Closed")
+        # Without a status, state_reason decides.
+        gh["status"] = None
+        gh["state_reason"] = "not_planned"
+        self.assertTrue(self.run_sync())
+        self.assertEqual(od["state"], "Not Planned")
+        # Reopen on GitHub.
+        gh["state"], gh["status"], gh["state_reason"] = "open", {"name": "Todo"}, None
+        self.assertTrue(self.run_sync())
+        self.assertEqual(od["state"], "Open")
 
     def test_blocked_is_in_progress_on_github_without_ping_pong(self):
         self.p.seed("od", state="In Progress")

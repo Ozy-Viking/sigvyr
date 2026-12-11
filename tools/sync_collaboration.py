@@ -91,7 +91,17 @@ GH_STATUS_TO_STATE = {
     "Todo": "Open",
     "In progress": "In Progress",
     "In review": "In Review",
+    "Done": "Closed",
+    "Not planned": "Not Planned",
+    "Duplicate": "Duplicate Issue",
 }
+# Closed OneDev states <-> GitHub closed state_reason.
+CLOSED_STATE_TO_GH_REASON = {
+    "Closed": "completed",
+    "Not Planned": "not_planned",
+    "Duplicate Issue": "duplicate",
+}
+GH_REASON_TO_CLOSED_STATE = {v: k for k, v in CLOSED_STATE_TO_GH_REASON.items()}
 
 MANAGED_ISSUE_LABELS = (
     set(GH_TO_ISSUE_TYPE)
@@ -422,11 +432,14 @@ class Platforms:
         if kind == "issues":
             if side == "od":
                 return OD_STATE_CANONICAL.get(row["state"], row["state"])
-            if row["state"] == "closed":
-                return "Closed"
             status = row.get("status")
             name = status.get("name") if isinstance(status, dict) else None
-            return GH_STATUS_TO_STATE.get(name, "Open")
+            if row["state"] == "closed":
+                if name in GH_STATUS_TO_STATE and GH_STATUS_TO_STATE[name] in CLOSED_STATE_TO_GH_REASON:
+                    return GH_STATUS_TO_STATE[name]
+                return GH_REASON_TO_CLOSED_STATE.get(row.get("state_reason"), "Closed")
+            mapped = GH_STATUS_TO_STATE.get(name, "Open")
+            return "Open" if mapped in CLOSED_STATE_TO_GH_REASON else mapped
         if side == "gh":
             return row["state"]
         return "open" if row["status"] == "OPEN" else "closed"
@@ -555,8 +568,11 @@ class Platforms:
                     {"assignees": unmanaged + desired_gh},
                 )
             elif field == "state" and kind == "issues":
-                if value == "Closed":
-                    payload = {"state": "closed", "state_reason": "completed"}
+                if value in CLOSED_STATE_TO_GH_REASON:
+                    payload = {
+                        "state": "closed",
+                        "state_reason": CLOSED_STATE_TO_GH_REASON[value],
+                    }
                 else:
                     payload = {"state": "open", "status": STATE_TO_GH_STATUS[value]}
                 self.api["gh"].call("PATCH", f"{self.repo}/issues/{key}", payload)
