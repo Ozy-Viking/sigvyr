@@ -50,6 +50,7 @@ class MemoryPlatforms(Platforms):
         self.discussions = {"od": {}, "gh": {}}
         self.writes = []
         self.fail_create_after_write = False
+        self.prepared = 0
         self._label_specs = {
             1: {"id": 1, "name": "Bug", "color": "#d73a4a"},
             2: {"id": 2, "name": "Documentation", "color": "#0075ca"},
@@ -239,6 +240,9 @@ class MemoryPlatforms(Platforms):
             row[field] = value
         self.writes.append(("update", side, field))
 
+    def prepare(self):
+        self.prepared += 1
+
     def comments(self, pair, side):
         return copy.deepcopy(list(self.discussions[side].values()))
 
@@ -275,6 +279,12 @@ class SyncTests(unittest.TestCase):
         writes = list(self.p.writes)
         self.assertTrue(self.run_sync())
         self.assertEqual(writes, self.p.writes)
+
+    def test_managed_labels_prepared_only_when_applying(self):
+        self.run_sync(apply=False)
+        self.assertEqual(self.p.prepared, 0)
+        self.run_sync()
+        self.assertEqual(self.p.prepared, 1)
 
     def test_destination_edits_flow_back_to_original(self):
         self.p.seed("od")

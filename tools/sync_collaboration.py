@@ -288,6 +288,10 @@ class Platforms:
             )
             self._gh_labels[key] = label
 
+    def prepare(self):
+        """Create every managed label on GitHub up front so all are selectable in its UI."""
+        self.ensure_gh_labels(list(LABEL_STYLES))
+
     def od_iterations(self):
         if self._od_iterations is None:
             rows = self.api["od"].call("GET", f"projects/{PROJECT_ID}/iterations") or []
@@ -969,6 +973,11 @@ class Bridge:
                 known[destination].add(mapping[destination])
 
     def run(self):
+        if self.apply:
+            try:
+                self.p.prepare()
+            except SyncError as error:
+                self.problem(f"Could not create managed GitHub labels: {error}")
         for kind in ("issues", "pulls"):
             inventory = {s: self.p.inventory(kind, s) for s in SIDES}
             pairs = [p for p in self.state.data["pairs"] if p["kind"] == kind]
