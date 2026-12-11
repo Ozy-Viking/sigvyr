@@ -12,6 +12,8 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
+miette = { version = "7.6.0", features = ["fancy"] }
+thiserror = "2.0.21"
 
 [lints]
 workspace = true

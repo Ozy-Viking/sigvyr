@@ -1,4 +1,5 @@
 /target
+/.bacon-locations
 
 __pycache__/
 *.py[cod]

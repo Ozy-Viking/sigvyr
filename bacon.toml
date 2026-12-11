@@ -1,0 +1,35 @@
+#:schema https://dystroy.org/bacon/.bacon.schema.json
+
+default_job = "check"
+
+[jobs.check]
+command = ["cargo", "check", "--workspace", "--locked"]
+
+[jobs.check-all]
+command = ["cargo", "check", "--workspace", "--all-targets", "--locked"]
+
+[jobs.clippy]
+command = ["cargo", "clippy", "--workspace", "--locked"]
+
+[jobs.clippy-all]
+command = ["cargo", "clippy", "--workspace", "--all-targets", "--locked"]
+
+[jobs.test]
+command = ["cargo", "test", "--workspace", "--locked"]
+need_stdout = true
+
+[jobs.nextest]
+command = [
+    "cargo", "nextest", "run", "--workspace", "--locked",
+    "--hide-progress-bar", "--failure-output", "final",
+]
+need_stdout = true
+analyzer = "nextest"
+
+[jobs.doc]
+command = ["cargo", "doc", "--workspace", "--locked", "--all-features", "--no-deps", "--document-private-items"]
+
+[jobs.doc-open]
+command = ["cargo", "doc", "--workspace", "--locked", "--all-features", "--no-deps", "--document-private-items", "--open"]
+allow_warnings = true
+on_success = "job:doc"
