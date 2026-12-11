@@ -9,16 +9,22 @@ edition = "2024"
 license = "MIT"
 authors = ["Zack Hankin"]
 description = "Universal cryptographic signing and verification."
+repository = "https://github.com/Ozy-Viking/sigvyr"
+homepage = "https://github.com/Ozy-Viking/sigvyr"
+readme = "README.md"
+keywords = ["signing", "signature", "verification", "cryptography", "pki"]
+categories = ["cryptography"]
 
 [workspace.dependencies]
-sigvyr-core = { path = "crates/sigvyr-core" }
-sigvyr-crypto = { path = "crates/sigvyr-crypto" }
-sigvyr-ssh = { path = "crates/sigvyr-ssh" }
-sigvyr-piv = { path = "crates/sigvyr-piv" }
-sigvyr-pkcs11 = { path = "crates/sigvyr-pkcs11" }
-sigvyr-openbao = { path = "crates/sigvyr-openbao" }
-sigvyr-cms = { path = "crates/sigvyr-cms" }
-sigvyr-pades = { path = "crates/sigvyr-pades" }
+sigvyr-core = { path = "crates/sigvyr-core", version = "0.0.1" }
+sigvyr-crypto = { path = "crates/sigvyr-crypto", version = "0.0.1" }
+sigvyr-ssh = { path = "crates/sigvyr-ssh", version = "0.0.1" }
+sigvyr-piv = { path = "crates/sigvyr-piv", version = "0.0.1" }
+sigvyr-pkcs11 = { path = "crates/sigvyr-pkcs11", version = "0.0.1" }
+sigvyr-openbao = { path = "crates/sigvyr-openbao", version = "0.0.1" }
+sigvyr-cms = { path = "crates/sigvyr-cms", version = "0.0.1" }
+sigvyr-pades = { path = "crates/sigvyr-pades", version = "0.0.1" }
+sigvyr-mcp = { path = "crates/sigvyr-mcp", version = "0.0.1" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
