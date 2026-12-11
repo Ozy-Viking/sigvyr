@@ -17,7 +17,7 @@ jobs:
     userMatch: anyone
   - type: TagCreateTrigger
   sequentialGroup: sigvyr-github-sync
-  retryCondition: never
+  retryCondition: '"Log" contains "fatal error" or "Log" contains "502" or "Log" contains "503" or "Log" contains "504" or timed out'
   maxAttempts: 3
   retryDelay: 30
   includeUpstreamWhenRebuild: false
@@ -38,7 +38,7 @@ jobs:
     condition: SUCCESSFUL
     optional: false
   sequentialGroup: sigvyr-github-sync
-  retryCondition: never
+  retryCondition: '"Log" contains "fatal error" or "Log" contains "502" or "Log" contains "503" or "Log" contains "504" or timed out'
   maxAttempts: 3
   retryDelay: 30
   includeUpstreamWhenRebuild: false
