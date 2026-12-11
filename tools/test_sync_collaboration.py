@@ -57,6 +57,10 @@ class MemoryPlatforms(Platforms):
         self.gh_repo_labels = {"bug", "documentation", "enhancement"}
         self.od_iters = {}
         self.gh_ms = {}
+        self.users = {
+            "od": {"id": 14, "name": "github"},
+            "gh": {"id": 100, "login": "Ozy-Viking"},
+        }
 
     def label_specs(self):
         return self._label_specs
@@ -102,7 +106,7 @@ class MemoryPlatforms(Platforms):
         return copy.deepcopy(self.rows[kind][side][key])
 
     def author(self, side, row):
-        return "author"
+        return row.get("author", "author")
 
     def is_bot(self, side, row):
         return row.get("bot", False)
@@ -500,7 +504,7 @@ class SyncTests(unittest.TestCase):
                 if path == "tod/get-login-name":
                     return "github"
                 if path == "user":
-                    return {"id": 100, "login": "bot"}
+                    return {"id": 100, "login": "Ozy-Viking"}
                 raise AssertionError(f"Unexpected private account lookup: {path}")
 
         platforms = Platforms(ScopedAPI(), ScopedAPI())
@@ -508,6 +512,35 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(platforms.author("od", {"userId": 2}), "OneDev user ID 2")
         self.assertTrue(platforms.is_bot("od", {"submitterId": 14}))
         self.assertFalse(platforms.is_bot("od", {"submitterId": 1}))
+        self.assertTrue(platforms.same_actor("od", "ozy-viking"))
+        self.assertFalse(platforms.same_actor("od", "OneDev user ID 2"))
+        self.assertFalse(platforms.same_actor("gh", "Ozy-Viking"))
+
+    def test_mapped_actor_omits_visible_footer_but_keeps_invisible_marker(self):
+        self.p.seed("od", author="ozy-viking", description="Clean body")
+        self.p.discussions["od"][1] = {
+            "id": 1,
+            "content": "Clean comment",
+            "author": "ozy-viking",
+            "bot": False,
+        }
+        self.assertTrue(self.run_sync())
+        gh_issue_body = self.p.rows["issues"]["gh"][1]["body"]
+        self.assertNotIn("Synced from", gh_issue_body)
+        self.assertIn("<!-- sigvyr-sync:", gh_issue_body)
+        gh_comment_body = self.p.discussions["gh"][1]["body"]
+        self.assertNotIn("Comment by", gh_comment_body)
+        self.assertIn("<!-- sigvyr-comment:", gh_comment_body)
+        # External / non-matching actor still gets visible attribution.
+        self.p.discussions["gh"][2] = {
+            "id": 2,
+            "body": "External comment",
+            "author": "someone-else",
+            "bot": False,
+        }
+        self.assertTrue(self.run_sync())
+        od_comment_body = self.p.discussions["od"][2]["content"]
+        self.assertIn('Comment by "someone-else" on gh', od_comment_body)
 
 
 if __name__ == "__main__":

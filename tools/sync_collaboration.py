@@ -381,6 +381,17 @@ class Platforms:
         )
         return actor == self.users[side]["id"]
 
+    def same_actor(self, origin, author):
+        """Return True if origin's author maps 1-to-1 to the destination's posting account."""
+        if origin == "od":
+            gh_login = self.users.get("gh", {}).get("login")
+            mapped = USER_MAP.get(author)
+            return bool(mapped and gh_login and mapped.lower() == gh_login.lower())
+        od_name = self.users.get("od", {}).get("name")
+        gh_to_od = {v.lower(): k for k, v in USER_MAP.items()}
+        mapped = gh_to_od.get((author or "").lower())
+        return bool(mapped and od_name and mapped == od_name)
+
     @staticmethod
     def body(side, row):
         return (row.get("body") if side == "gh" else row.get("description")) or ""
@@ -687,12 +698,15 @@ class Bridge:
     def new_pair(self, kind, origin, source):
         destination = other(origin)
         marker = "<!-- sigvyr-sync:" + uuid.uuid4().hex + " -->"
-        link = self.p.url(kind, origin, source)
         author = self.p.author(origin, source)
-        # JSON quoting keeps attribution unambiguous, even for unusual login names.
-        footer = (
-            f"\n\n---\nSynced from {link}, opened by {json.dumps(author)}.\n{marker}"
-        )
+        if self.p.same_actor(origin, author):
+            footer = f"\n\n{marker}"
+        else:
+            link = self.p.url(kind, origin, source)
+            # JSON quoting keeps attribution unambiguous, even for unusual login names.
+            footer = (
+                f"\n\n---\nSynced from {link}, opened by {json.dumps(author)}.\n{marker}"
+            )
         return {
             "kind": kind,
             "origin": origin,
@@ -886,7 +900,10 @@ class Bridge:
                 self.state.check_deadline()
                 author = self.p.author(origin, row)
                 marker = "<!-- sigvyr-comment:" + uuid.uuid4().hex + " -->"
-                footer = f"\n\n---\nComment by {json.dumps(author)} on {origin}, ID {key}.\n{marker}"
+                if self.p.same_actor(origin, author):
+                    footer = f"\n\n{marker}"
+                else:
+                    footer = f"\n\n---\nComment by {json.dumps(author)} on {origin}, ID {key}.\n{marker}"
                 body = self.p.comment_body(origin, row)
                 mapping = {
                     "origin": origin,
