@@ -3,10 +3,9 @@ import json
 import unittest
 
 from sync_collaboration import (
-    INTERMEDIATE_STATE_TO_GH,
+    STATE_TO_GH_STATUS,
     MANAGED_ISSUE_LABELS,
     ONEDEV_USER_IDS,
-    STATUS_LABELS,
     USER_MAP,
     Bridge,
     Platforms,
@@ -151,17 +150,11 @@ class MemoryPlatforms(Platforms):
             if kind == "issues":
                 if side == "gh":
                     row["state"] = "closed" if value == "Closed" else "open"
-                    status_labels = (
-                        [INTERMEDIATE_STATE_TO_GH[value]]
-                        if value in INTERMEDIATE_STATE_TO_GH
-                        else []
-                    )
-                    kept = [
-                        l["name"]
-                        for l in row["labels"]
-                        if l["name"].lower() not in STATUS_LABELS
-                    ]
-                    row["labels"] = [{"name": n} for n in kept + status_labels]
+                    row["status"] = {
+                        "name": "Done"
+                        if value == "Closed"
+                        else STATE_TO_GH_STATUS[value]
+                    }
                 else:
                     row["state"] = value
             else:
@@ -377,29 +370,46 @@ class SyncTests(unittest.TestCase):
         self.run_sync()
         self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "Open")
 
-    def test_intermediate_onedev_state_syncs_via_status_labels(self):
+    def gh_status(self):
+        return (self.p.rows["issues"]["gh"][1].get("status") or {}).get("name")
+
+    def test_onedev_state_syncs_via_github_native_status(self):
         self.p.seed("od", state="In Progress")
         self.assertTrue(self.run_sync())
         self.assertEqual(self.p.rows["issues"]["gh"][1]["state"], "open")
-        self.assertIn(
-            "status:in-progress",
-            [l["name"] for l in self.p.rows["issues"]["gh"][1]["labels"]],
-        )
-        # Unrelated GitHub edits preserve status:in-progress on both sides.
+        self.assertEqual(self.gh_status(), "In progress")
+        # Unrelated GitHub edits leave state alone on both sides.
         self.p.rows["issues"]["gh"][1]["title"] = "Updated"
         self.assertTrue(self.run_sync())
         self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "In Progress")
-        # Changing status label on GitHub updates OneDev state.
-        self.p.rows["issues"]["gh"][1]["labels"] = [{"name": "status:blocked"}]
+        # Changing GitHub status updates OneDev state.
+        self.p.rows["issues"]["gh"][1]["status"] = {"name": "In review"}
         self.assertTrue(self.run_sync())
-        self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "Blocked")
-        # Closing on OneDev closes on GitHub and clears status:* label.
+        self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "In Review")
+        # Backlog and Todo both mean OneDev Open.
+        self.p.rows["issues"]["gh"][1]["status"] = {"name": "Backlog"}
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "Open")
+        # Closing on OneDev closes on GitHub.
         self.p.rows["issues"]["od"][1]["state"] = "Closed"
         self.assertTrue(self.run_sync())
         self.assertEqual(self.p.rows["issues"]["gh"][1]["state"], "closed")
-        self.assertEqual(self.p.rows["issues"]["gh"][1]["labels"], [])
 
-    def test_legacy_lowercase_state_baseline_migrates_without_conflict(self):
+    def test_blocked_is_in_progress_on_github_without_ping_pong(self):
+        self.p.seed("od", state="In Progress")
+        self.assertTrue(self.run_sync())
+        writes = list(self.p.writes)
+        # Blocked <-> In Progress on OneDev is invisible to GitHub.
+        self.p.rows["issues"]["od"][1]["state"] = "Blocked"
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.writes, writes)
+        self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "Blocked")
+        # A seeded Blocked issue shows as In progress on GitHub.
+        self.p.seed("od", state="Blocked")
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.rows["issues"]["gh"][2]["status"]["name"], "In progress")
+
+    def test_legacy_state_baselines_migrate_without_conflict(self):
         self.p.seed("od", state="Open")
         self.assertTrue(self.run_sync())
         # Simulate legacy state.json baseline storing digest("open").
@@ -409,10 +419,14 @@ class SyncTests(unittest.TestCase):
         }
         self.p.rows["issues"]["od"][1]["state"] = "In Progress"
         self.assertTrue(self.run_sync())
-        self.assertIn(
-            "status:in-progress",
-            [l["name"] for l in self.p.rows["issues"]["gh"][1]["labels"]],
-        )
+        self.assertEqual(self.gh_status(), "In progress")
+        # Baselines recorded as "Blocked" by the label-based version migrate too.
+        self.state.data["pairs"][0]["baseline"]["state"] = {
+            "od": digest("Blocked"),
+            "gh": digest("Blocked"),
+        }
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "In Progress")
 
     def test_issue_fields_and_github_labels_sync_bidirectionally(self):
         self.p.seed(

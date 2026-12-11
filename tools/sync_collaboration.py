@@ -76,15 +76,22 @@ GH_TO_COMPLEXITY = {v: k for k, v in COMPLEXITY_TO_GH.items()}
 
 BREAKING_CHANGE_LABEL = "breaking-change"
 
-# Intermediate OneDev issue states <-> GitHub status:* labels.
-# "Open" has no status:* label; "Closed" maps to GitHub closed state.
-INTERMEDIATE_STATE_TO_GH = {
-    "In Progress": "status:in-progress",
-    "Blocked": "status:blocked",
-    "In Review": "status:in-review",
+# OneDev issue states <-> GitHub native issue status (Backlog/Todo/In progress/
+# In review, closed as Done/Not planned/Duplicate). GitHub has no "Blocked", so
+# OneDev "Blocked" is treated as equivalent to "In Progress" and never overwritten
+# by it. Sync compares the canonical (left-hand) OneDev names below.
+OD_STATE_CANONICAL = {"Blocked": "In Progress"}
+STATE_TO_GH_STATUS = {
+    "Open": "Todo",
+    "In Progress": "In progress",
+    "In Review": "In review",
 }
-GH_TO_INTERMEDIATE_STATE = {v: k for k, v in INTERMEDIATE_STATE_TO_GH.items()}
-STATUS_LABELS = set(GH_TO_INTERMEDIATE_STATE)
+GH_STATUS_TO_STATE = {
+    "Backlog": "Open",
+    "Todo": "Open",
+    "In progress": "In Progress",
+    "In review": "In Review",
+}
 
 MANAGED_ISSUE_LABELS = (
     set(GH_TO_ISSUE_TYPE)
@@ -126,9 +133,6 @@ LABEL_STYLES = {
     "complexity:large": ("fef2c0", "OneDev complexity: Large"),
     "complexity:epic": ("5319e7", "OneDev complexity: Epic"),
     "breaking-change": ("b60205", "Breaking API or behavior change"),
-    "status:in-progress": ("1d76db", "OneDev state: In Progress"),
-    "status:blocked": ("d93f0b", "OneDev state: Blocked"),
-    "status:in-review": ("5319e7", "OneDev state: In Review"),
 }
 
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
@@ -417,16 +421,12 @@ class Platforms:
     def status(kind, side, row):
         if kind == "issues":
             if side == "od":
-                return row["state"]
+                return OD_STATE_CANONICAL.get(row["state"], row["state"])
             if row["state"] == "closed":
                 return "Closed"
-            raw = [label["name"].lower() for label in row.get("labels") or []]
-            matched = sorted(
-                {GH_TO_INTERMEDIATE_STATE[l] for l in raw if l in GH_TO_INTERMEDIATE_STATE}
-            )
-            if len(matched) > 1:
-                raise SyncError(f"Multiple status:* labels set on GitHub: {matched}")
-            return matched[0] if matched else "Open"
+            status = row.get("status")
+            name = status.get("name") if isinstance(status, dict) else None
+            return GH_STATUS_TO_STATE.get(name, "Open")
         if side == "gh":
             return row["state"]
         return "open" if row["status"] == "OPEN" else "closed"
@@ -555,23 +555,11 @@ class Platforms:
                     {"assignees": unmanaged + desired_gh},
                 )
             elif field == "state" and kind == "issues":
-                gh_state = "closed" if value == "Closed" else "open"
-                status_labels = (
-                    [INTERMEDIATE_STATE_TO_GH[value]]
-                    if value in INTERMEDIATE_STATE_TO_GH
-                    else []
-                )
-                if status_labels:
-                    self.ensure_gh_labels(status_labels)
-                existing = [
-                    l["name"] for l in (current_row or {}).get("labels") or []
-                ]
-                kept = [l for l in existing if l.lower() not in STATUS_LABELS]
-                self.api["gh"].call(
-                    "PATCH",
-                    f"{self.repo}/issues/{key}",
-                    {"state": gh_state, "labels": kept + status_labels},
-                )
+                if value == "Closed":
+                    payload = {"state": "closed", "state_reason": "completed"}
+                else:
+                    payload = {"state": "open", "status": STATE_TO_GH_STATUS[value]}
+                self.api["gh"].call("PATCH", f"{self.repo}/issues/{key}", payload)
             else:
                 self.api["gh"].call("PATCH", f"{self.repo}/{kind}/{key}", {field: value})
             return
@@ -842,7 +830,11 @@ class Bridge:
                 }
             elif kind == "issues" and field == "state":
                 # Migrate legacy lowercase "open"/"closed" baselines to full OneDev state names.
-                for old, new in (("open", "Open"), ("closed", "Closed")):
+                for old, new in (
+                    ("open", "Open"),
+                    ("closed", "Closed"),
+                    ("Blocked", "In Progress"),
+                ):
                     old_digest = digest(old)
                     if all(pair["baseline"]["state"][s] == old_digest for s in SIDES):
                         pair["baseline"]["state"] = {s: digest(new) for s in SIDES}
