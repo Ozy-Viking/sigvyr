@@ -76,6 +76,16 @@ GH_TO_COMPLEXITY = {v: k for k, v in COMPLEXITY_TO_GH.items()}
 
 BREAKING_CHANGE_LABEL = "breaking-change"
 
+# Intermediate OneDev issue states <-> GitHub status:* labels.
+# "Open" has no status:* label; "Closed" maps to GitHub closed state.
+INTERMEDIATE_STATE_TO_GH = {
+    "In Progress": "status:in-progress",
+    "Blocked": "status:blocked",
+    "In Review": "status:in-review",
+}
+GH_TO_INTERMEDIATE_STATE = {v: k for k, v in INTERMEDIATE_STATE_TO_GH.items()}
+STATUS_LABELS = set(GH_TO_INTERMEDIATE_STATE)
+
 MANAGED_ISSUE_LABELS = (
     set(GH_TO_ISSUE_TYPE)
     | set(GH_TO_PRIORITY)
@@ -116,6 +126,9 @@ LABEL_STYLES = {
     "complexity:large": ("fef2c0", "OneDev complexity: Large"),
     "complexity:epic": ("5319e7", "OneDev complexity: Epic"),
     "breaking-change": ("b60205", "Breaking API or behavior change"),
+    "status:in-progress": ("1d76db", "OneDev state: In Progress"),
+    "status:blocked": ("d93f0b", "OneDev state: Blocked"),
+    "status:in-review": ("5319e7", "OneDev state: In Review"),
 }
 
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
@@ -398,10 +411,20 @@ class Platforms:
 
     @staticmethod
     def status(kind, side, row):
+        if kind == "issues":
+            if side == "od":
+                return row["state"]
+            if row["state"] == "closed":
+                return "Closed"
+            raw = [label["name"].lower() for label in row.get("labels") or []]
+            matched = sorted(
+                {GH_TO_INTERMEDIATE_STATE[l] for l in raw if l in GH_TO_INTERMEDIATE_STATE}
+            )
+            if len(matched) > 1:
+                raise SyncError(f"Multiple status:* labels set on GitHub: {matched}")
+            return matched[0] if matched else "Open"
         if side == "gh":
             return row["state"]
-        if kind == "issues":
-            return "closed" if row["state"] == "Closed" else "open"
         return "open" if row["status"] == "OPEN" else "closed"
 
     @staticmethod
@@ -527,6 +550,24 @@ class Platforms:
                     f"{self.repo}/issues/{key}",
                     {"assignees": unmanaged + desired_gh},
                 )
+            elif field == "state" and kind == "issues":
+                gh_state = "closed" if value == "Closed" else "open"
+                status_labels = (
+                    [INTERMEDIATE_STATE_TO_GH[value]]
+                    if value in INTERMEDIATE_STATE_TO_GH
+                    else []
+                )
+                if status_labels:
+                    self.ensure_gh_labels(status_labels)
+                existing = [
+                    l["name"] for l in (current_row or {}).get("labels") or []
+                ]
+                kept = [l for l in existing if l.lower() not in STATUS_LABELS]
+                self.api["gh"].call(
+                    "PATCH",
+                    f"{self.repo}/issues/{key}",
+                    {"state": gh_state, "labels": kept + status_labels},
+                )
             else:
                 self.api["gh"].call("PATCH", f"{self.repo}/{kind}/{key}", {field: value})
             return
@@ -537,7 +578,7 @@ class Platforms:
                 self.api["od"].call(
                     "POST",
                     root + "/state-transitions",
-                    {"state": "Closed" if value == "closed" else "Open", "fields": {}},
+                    {"state": value, "fields": {}},
                 )
             else:
                 self.api["od"].call(
@@ -795,6 +836,13 @@ class Bridge:
                 pair["baseline"][field] = {
                     s: digest(values[dest][field]) for s in SIDES
                 }
+            elif kind == "issues" and field == "state":
+                # Migrate legacy lowercase "open"/"closed" baselines to full OneDev state names.
+                for old, new in (("open", "Open"), ("closed", "Closed")):
+                    old_digest = digest(old)
+                    if all(pair["baseline"]["state"][s] == old_digest for s in SIDES):
+                        pair["baseline"]["state"] = {s: digest(new) for s in SIDES}
+                        break
             result = choose(
                 values["od"][field], values["gh"][field], pair["baseline"][field]
             )

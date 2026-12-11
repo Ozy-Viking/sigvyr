@@ -3,8 +3,10 @@ import json
 import unittest
 
 from sync_collaboration import (
+    INTERMEDIATE_STATE_TO_GH,
     MANAGED_ISSUE_LABELS,
     ONEDEV_USER_IDS,
+    STATUS_LABELS,
     USER_MAP,
     Bridge,
     Platforms,
@@ -145,8 +147,25 @@ class MemoryPlatforms(Platforms):
                 value + pair["footers"][side]
             )
         elif field == "state":
-            row["state"] = value if side == "gh" else value.title()
-            row["status"] = "OPEN" if value == "open" else "DISCARDED"
+            if kind == "issues":
+                if side == "gh":
+                    row["state"] = "closed" if value == "Closed" else "open"
+                    status_labels = (
+                        [INTERMEDIATE_STATE_TO_GH[value]]
+                        if value in INTERMEDIATE_STATE_TO_GH
+                        else []
+                    )
+                    kept = [
+                        l["name"]
+                        for l in row["labels"]
+                        if l["name"].lower() not in STATUS_LABELS
+                    ]
+                    row["labels"] = [{"name": n} for n in kept + status_labels]
+                else:
+                    row["state"] = value
+            else:
+                row["state"] = value if side == "gh" else value.title()
+                row["status"] = "OPEN" if value == "open" else "DISCARDED"
         elif field == "labels":
             desired = json.loads(value)
             if side == "gh":
@@ -348,12 +367,42 @@ class SyncTests(unittest.TestCase):
         self.run_sync()
         self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "Open")
 
-    def test_intermediate_onedev_state_survives_unrelated_edits(self):
+    def test_intermediate_onedev_state_syncs_via_status_labels(self):
         self.p.seed("od", state="In Progress")
-        self.run_sync()
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.rows["issues"]["gh"][1]["state"], "open")
+        self.assertIn(
+            "status:in-progress",
+            [l["name"] for l in self.p.rows["issues"]["gh"][1]["labels"]],
+        )
+        # Unrelated GitHub edits preserve status:in-progress on both sides.
         self.p.rows["issues"]["gh"][1]["title"] = "Updated"
-        self.run_sync()
+        self.assertTrue(self.run_sync())
         self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "In Progress")
+        # Changing status label on GitHub updates OneDev state.
+        self.p.rows["issues"]["gh"][1]["labels"] = [{"name": "status:blocked"}]
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "Blocked")
+        # Closing on OneDev closes on GitHub and clears status:* label.
+        self.p.rows["issues"]["od"][1]["state"] = "Closed"
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.rows["issues"]["gh"][1]["state"], "closed")
+        self.assertEqual(self.p.rows["issues"]["gh"][1]["labels"], [])
+
+    def test_legacy_lowercase_state_baseline_migrates_without_conflict(self):
+        self.p.seed("od", state="Open")
+        self.assertTrue(self.run_sync())
+        # Simulate legacy state.json baseline storing digest("open").
+        self.state.data["pairs"][0]["baseline"]["state"] = {
+            "od": digest("open"),
+            "gh": digest("open"),
+        }
+        self.p.rows["issues"]["od"][1]["state"] = "In Progress"
+        self.assertTrue(self.run_sync())
+        self.assertIn(
+            "status:in-progress",
+            [l["name"] for l in self.p.rows["issues"]["gh"][1]["labels"]],
+        )
 
     def test_issue_fields_and_github_labels_sync_bidirectionally(self):
         self.p.seed(
