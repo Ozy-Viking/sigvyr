@@ -8,7 +8,9 @@ from sync_collaboration import (
     MANAGED_ISSUE_LABELS,
     ONEDEV_USER_IDS,
     USER_MAP,
+    MAX_UNLINKS_PER_RUN,
     Bridge,
+    Missing,
     Platforms,
     choose,
     digest,
@@ -106,6 +108,8 @@ class MemoryPlatforms(Platforms):
         return copy.deepcopy(self.rows[kind][side])
 
     def get(self, kind, side, key):
+        if key not in self.rows[kind][side]:
+            raise Missing(side, f"{kind}/{key}: HTTP 404")
         return copy.deepcopy(self.rows[kind][side][key])
 
     def author(self, side, row):
@@ -427,6 +431,62 @@ class SyncTests(unittest.TestCase):
         gh["state"], gh["status"], gh["state_reason"] = "open", {"name": "Todo"}, None
         self.assertTrue(self.run_sync())
         self.assertEqual(od["state"], "Open")
+
+    def test_deleted_issue_closes_and_unlinks_survivor(self):
+        self.p.seed("od", state="In Progress")
+        self.assertTrue(self.run_sync())
+        del self.p.rows["issues"]["gh"][1]
+        self.assertTrue(self.run_sync())
+        od = self.p.rows["issues"]["od"][1]
+        self.assertEqual(od["state"], "Not Planned")
+        self.assertIn("deleted", list(self.p.discussions["od"].values())[-1]["body"])
+        self.assertEqual(self.state.data["pairs"][0]["unlinked"], "gh")
+        # Later runs neither recreate the deleted copy nor touch the survivor.
+        writes = list(self.p.writes)
+        od["title"] = "Edited after unlink"
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.writes, writes)
+        self.assertEqual(self.p.rows["issues"]["gh"], {})
+
+    def test_deleted_on_onedev_closes_github_copy(self):
+        self.p.seed("gh")
+        self.assertTrue(self.run_sync())
+        del self.p.rows["issues"]["od"][1]
+        self.assertTrue(self.run_sync())
+        gh = self.p.rows["issues"]["gh"][1]
+        self.assertEqual((gh["state"], gh["state_reason"]), ("closed", "not_planned"))
+
+    def test_already_closed_survivor_keeps_its_state(self):
+        self.p.seed("od", state="Closed")
+        self.assertTrue(self.run_sync())
+        del self.p.rows["issues"]["gh"][1]
+        self.assertTrue(self.run_sync())
+        self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "Closed")
+
+    def test_unreadable_but_listed_item_is_not_treated_as_deleted(self):
+        self.p.seed("od")
+        self.assertTrue(self.run_sync())
+        original_get = self.p.get
+
+        def flaky_get(kind, side, key):
+            if side == "gh":
+                raise Missing("gh", "HTTP 404")
+            return original_get(kind, side, key)
+
+        self.p.get = flaky_get
+        self.assertFalse(self.run_sync())
+        self.assertNotIn("unlinked", self.state.data["pairs"][0])
+        self.assertEqual(self.p.rows["issues"]["od"][1]["state"], "Open")
+
+    def test_mass_deletion_stops_after_limit(self):
+        count = MAX_UNLINKS_PER_RUN + 2
+        for _ in range(count):
+            self.p.seed("od")
+        self.assertTrue(self.run_sync())
+        self.p.rows["issues"]["gh"].clear()
+        self.assertFalse(self.run_sync())
+        unlinked = [p for p in self.state.data["pairs"] if p.get("unlinked")]
+        self.assertEqual(len(unlinked), MAX_UNLINKS_PER_RUN)
 
     def test_blocked_is_in_progress_on_github_without_ping_pong(self):
         self.p.seed("od", state="In Progress")

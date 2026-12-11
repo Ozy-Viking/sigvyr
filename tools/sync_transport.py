@@ -18,7 +18,10 @@ class SyncError(RuntimeError):
 
 class ClientError(SyncError):
     """Definite HTTP 4xx rejection where the server did not commit the write."""
-    pass
+
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -65,7 +68,9 @@ class API:
                         detail = f" ({raw[:200]})"
                 except Exception:
                     pass
-                raise ClientError(f"{method} {path}: HTTP {error.code}{detail}") from None
+                raise ClientError(
+                    f"{method} {path}: HTTP {error.code}{detail}", error.code
+                ) from None
             # 5xx bodies can be noisy and outcomes may be ambiguous.
             raise SyncError(f"{method} {path}: HTTP {error.code}") from None
         except (urllib.error.URLError, TimeoutError):

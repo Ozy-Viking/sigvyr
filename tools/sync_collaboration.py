@@ -147,6 +147,18 @@ LABEL_STYLES = {
 
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
+# More deletions than this in one run is more likely lost access than real deletes.
+MAX_UNLINKS_PER_RUN = 3
+PLATFORM_NAMES = {"od": "OneDev", "gh": "GitHub"}
+
+
+class Missing(SyncError):
+    """The item no longer exists on one platform (HTTP 404/410)."""
+
+    def __init__(self, side, message):
+        super().__init__(message)
+        self.side = side
+
 
 def other(side):
     return "gh" if side == "od" else "od"
@@ -371,7 +383,12 @@ class Platforms:
 
     def get(self, kind, side, key):
         prefix = self.repo + "/" if side == "gh" else ""
-        row = self.api[side].call("GET", f"{prefix}{kind}/{key}")
+        try:
+            row = self.api[side].call("GET", f"{prefix}{kind}/{key}")
+        except ClientError as error:
+            if error.status in (404, 410):
+                raise Missing(side, str(error)) from None
+            raise
         if side == "od":
             if kind == "issues":
                 row["_fields"] = self.api["od"].call("GET", f"issues/{key}/fields") or {}
@@ -980,7 +997,51 @@ class Bridge:
                 self.state.save()
                 known[destination].add(mapping[destination])
 
+    def closed(self, kind, side, row):
+        status = self.p.status(kind, side, row)
+        if kind == "issues":
+            return status in CLOSED_STATE_TO_GH_REASON
+        return status == "closed"
+
+    def unlink(self, pair, gone, inventory):
+        """Close the surviving copy of an item deleted on the other platform."""
+        kind = pair["kind"]
+        if pair[gone] in inventory[gone]:
+            # Listed but not fetchable: likely permissions, not a deletion.
+            raise SyncError(f"{PLATFORM_NAMES[gone]} copy is listed but cannot be read")
+        self.unlinks += 1
+        if self.unlinks > MAX_UNLINKS_PER_RUN:
+            raise SyncError(
+                f"More than {MAX_UNLINKS_PER_RUN} deletions in one run; "
+                "check token access before unlinking"
+            )
+        survivor = other(gone)
+        noun = "issue" if kind == "issues" else "pull request"
+        self.report(
+            f"{kind} {pair['od']}/{pair['gh']}: deleted on {PLATFORM_NAMES[gone]}, "
+            f"unlinking {PLATFORM_NAMES[survivor]} copy"
+        )
+        if not self.apply:
+            return
+        try:
+            row = self.p.get(kind, survivor, pair[survivor])
+        except Missing:
+            row = None  # Deleted on both sides; nothing left to close.
+        if row is not None:
+            self.p.write_comment(
+                pair,
+                survivor,
+                f"The linked {PLATFORM_NAMES[gone]} {noun} was deleted, so this "
+                f"{noun} is no longer synced and has been closed.",
+            )
+            if not self.closed(kind, survivor, row):
+                value = "Not Planned" if kind == "issues" else "closed"
+                self.p.update(pair, survivor, "state", value, row, None)
+        pair["unlinked"] = gone
+        self.state.save()
+
     def run(self):
+        self.unlinks = 0
         if self.apply:
             try:
                 self.p.prepare()
@@ -990,6 +1051,8 @@ class Bridge:
             inventory = {s: self.p.inventory(kind, s) for s in SIDES}
             pairs = [p for p in self.state.data["pairs"] if p["kind"] == kind]
             for pair in pairs:
+                if pair.get("unlinked"):
+                    continue
                 if any(pair[s] is None for s in SIDES):
                     if self.apply:
                         try:
@@ -1017,11 +1080,14 @@ class Bridge:
                     except SyncError as error:
                         self.problem(str(error))
             for pair in pairs:
-                if any(pair[s] is None for s in SIDES):
+                if pair.get("unlinked") or any(pair[s] is None for s in SIDES):
                     continue
                 try:
-                    self.sync_fields(pair)
-                    self.sync_comments(pair)
+                    try:
+                        self.sync_fields(pair)
+                        self.sync_comments(pair)
+                    except Missing as gone:
+                        self.unlink(pair, gone.side, inventory)
                 except SyncError as error:
                     self.problem(f"{kind} {pair['od']}/{pair['gh']}: {error}")
         return not self.errors
