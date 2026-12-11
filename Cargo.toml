@@ -25,6 +25,7 @@ sigvyr-openbao = { path = "crates/sigvyr-openbao", version = "0.0.1" }
 sigvyr-cms = { path = "crates/sigvyr-cms", version = "0.0.1" }
 sigvyr-pades = { path = "crates/sigvyr-pades", version = "0.0.1" }
 sigvyr-mcp = { path = "crates/sigvyr-mcp", version = "0.0.1" }
+sigvyr-macros = { path = "crates/sigvyr-macros", version = "0.0.1" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
