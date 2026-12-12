@@ -18,11 +18,27 @@ categories = ["cryptography"]
 [workspace.dependencies]
 bitflags = "2.13.2"
 clap = { version = "4.6.10", features = ["derive"] }
+colorchoice-clap = "1.0.9"
 clap-color-flag = "1.0.0"
-clap-verbosity-flag = { version = "3.0.4", default-features = false, features = ["tracing"] }
+clap-verbosity-flag = { version = "3.0.4", default-features = false, features = [
+    "tracing",
+] }
+clap-color-help = "0.1"
 rstest = "0.29.1"
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
+miette = { version = "7.6.0", features = ["fancy"] }
+thiserror = "2.0.21"
+
+# Hashes
+digest = "0.11"
+sha2 = "0.11"
+sha3 = "0.12"
+blake2 = "0.11"
+blake3 = "1.8"
+sha1 = "0.11"
+md-5 = "0.11"
+shake = "0.1"
 
 sigvyr-core = { path = "crates/sigvyr-core", version = "0.0.1" }
 sigvyr-crypto = { path = "crates/sigvyr-crypto", version = "0.0.1" }

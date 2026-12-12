@@ -13,8 +13,38 @@ categories.workspace = true
 
 [dependencies]
 bitflags.workspace = true
-miette = { version = "7.6.0", features = ["fancy"] }
-thiserror = "2.0.21"
+miette.workspace = true
+thiserror.workspace = true
+
+digest.workspace = true
+sha2 = { workspace = true, optional = true }
+sha3 = { workspace = true, optional = true }
+
+blake2 = { workspace = true, optional = true }
+blake3 = { workspace = true, optional = true }
+sha1 = { workspace = true, optional = true }
+md-5 = { workspace = true, optional = true }
+shake = { workspace = true, optional = true }
+
+[dev-dependencies]
+rstest.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+default = ["all"]
+
+sha2 = ["dep:sha2"]
+sha3 = ["dep:sha3"]
+shake = ["dep:shake"]
+
+blake2 = ["dep:blake2"]
+blake3 = ["dep:blake3"]
+
+sha1 = ["dep:sha1"]
+md5 = ["dep:md-5"]
+legacy = ["sha1", "md5"]
+
+all-modern = ["sha2", "sha3", "shake", "blake2", "blake3"]
+all = ["all-modern", "legacy"]

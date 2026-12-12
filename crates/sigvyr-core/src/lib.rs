@@ -5,8 +5,12 @@
 pub mod error;
 use error::*;
 
+pub mod hashes;
+pub use hashes::prelude::*;
+
 pub mod prelude {
     pub use super::error::*;
+    pub use super::hashes::prelude::*;
 }
 
 pub trait SigningProvider {
@@ -138,23 +142,27 @@ pub enum EcCurve {
     BrainpoolP384r1,
     BrainpoolP512r1,
 }
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum MlDsaVariant {
     MlDsa44,
     MlDsa65,
     MlDsa87,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum MlKemVariant {
     MlKem512,
     MlKem768,
     MlKem1024,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FnDsaVariant {
     FnDsa512,
     FnDsa1024,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SlhDsaVariant {
     Sha2_128s,
     Sha2_128f,
@@ -170,55 +178,9 @@ pub enum SlhDsaVariant {
     Shake256f,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum AesVariant {
     Aes128,
     Aes192,
     Aes256,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum HashAlgorithm {
-    // SHA-2
-    Sha224,
-    Sha256,
-    Sha384,
-    Sha512,
-    Sha512_224,
-    Sha512_256,
-
-    // SHA-3
-    Sha3_224,
-    Sha3_256,
-    Sha3_384,
-    Sha3_512,
-
-    // Extendable-output functions
-    Shake128 { output_len: usize },
-    Shake256 { output_len: usize },
-
-    // BLAKE
-    Blake2b { output_len: usize },
-    Blake2s { output_len: usize },
-    Blake3,
-
-    // Legacy verification
-    Sha1,
-    Md5,
-}
-
-pub enum XofAlgorithm {
-    Shake128,
-    Shake256,
-    Blake3,
-}
-pub trait HashProvider {
-    fn hash(&self, algorithm: HashAlgorithm, data: &[u8]) -> Result<Vec<u8>, HashError>;
-
-    fn xof(
-        &self,
-        algorithm: XofAlgorithm,
-        data: &[u8],
-        output_len: usize,
-    ) -> Result<Vec<u8>, HashError>;
 }

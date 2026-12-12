@@ -6,3 +6,8 @@
 //! public API yet.
 
 pub mod cli;
+
+pub mod prelude {
+    pub use super::cli::Cli;
+    pub use sigvyr_core::prelude::*;
+}
